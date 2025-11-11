@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>C2 Collocation Randomizer</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 30px auto; padding: 20px; background-color: #f4f7f9; }
+        h1 { color: #007bff; border-bottom: 2px solid #ccc; padding-bottom: 10px; margin-bottom: 30px; }
+        
+        .quiz-container { background-color: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        
+        /* Kérdés kiemelése */
+        .question-box { font-size: 22px; font-weight: bold; margin-bottom: 25px; color: #333; }
+        .focus-word { color: #dc3545; /* Piros kiemelés */ font-style: italic; }
+        
+        /* Válasz gombok stílusa */
+        .option-button {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 10px;
+            font-size: 17px;
+            text-align: left;
+            border: 2px solid #007bff;
+            border-radius: 6px;
+            background-color: white;
+            cursor: pointer;
+            transition: background-color 0.3s, border-color 0.3s;
+        }
+        .option-button:hover { background-color: #e9f0ff; }
+        
+        /* Visszajelzés színek */
+        .correct { background-color: #28a745 !important; color: white; border-color: #28a745 !important; }
+        .incorrect { background-color: #dc3545 !important; color: white; border-color: #dc3545 !important; }
+        .disabled { pointer-events: none; opacity: 0.8; }
+
+        .feedback-box { margin-top: 20px; padding: 15px; border-radius: 5px; min-height: 40px; }
+        
+        /* Navigációs gombok stílusa */
+        .nav-button {
+            padding: 10px 15px;
+            margin-left: 10px;
+            background-color: #ffc107;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .nav-button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="quiz-container">
+        <h1>C2 Collocation Randomizer 🇬🇧</h1>
+        
+        <div id="questionArea">
+            </div>
+
+        <div id="optionsArea">
+            </div>
+
+        <div class="feedback-box" id="feedback">
+            Válaszd ki a C2-es kifejezést!
+        </div>
+
+        <div style="text-align: right; margin-top: 20px;">
+            <button id="prevButton" class="nav-button" onclick="loadPreviousQuestion()" disabled> &laquo; Előző Kérdés</button>
+            <button id="nextButton" class="nav-button" onclick="loadNewQuestion()">Következő Kérdés &raquo;</button>
+        </div>
+
+    </div>
+
+
+    <script>
+        // Fisher-Yates (Knuth) keverési algoritmus
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[i], array[j]];
+            }
+            return array;
+        }
+
+        // --- Adatbázis (Kollokációk) ---
+        const collocations = [
+            { focus: "decision", correct: "reach a decision", distractors: ["make a decision", "get a decision", "achieve a decision"] },
+            { focus: "problem", correct: "address the problem", distractors: ["speak to the problem", "talk about the problem", "do the problem"] },
+            { focus: "impact", correct: "have a profound impact", distractors: ["do a big impact", "cause an impact", "make an impact"] },
+            { focus: "agreement", correct: "come to an agreement", distractors: ["get an agreement", "make an agreement", "reach at an agreement"] },
+            { focus: "evidence", correct: "present compelling evidence", distractors: ["show big evidence", "make strong evidence", "display an evidence"] },
+            { focus: "argument", correct: "put forward a convincing argument", distractors: ["make a convincing argument", "say a strong argument", "give a persuasive argument"] },
+            { focus: "conclusion", correct: "draw a conclusion", distractors: ["make a conclusion", "take a conclusion", "get a conclusion"] },
+            { focus: "attention", correct: "pay close attention", distractors: ["give attention", "take attention", "focus the attention"] },
+            { focus: "research", correct: "conduct research", distractors: ["make a research", "do a research", "carry a research"] },
+            { focus: "risk", correct: "pose a risk", distractors: ["make a risk", "give a risk", "bring a risk"] },
+            { focus: "approval", correct: "gain approval", distractors: ["get an approval", "make approval", "receive an approval"] },
+            { focus: "priority", correct: "set clear priorities", distractors: ["make priorities", "do priorities", "create priorities"] },
+            { focus: "challenge", correct: "rise to the challenge", distractors: ["meet the challenge", "face the challenge", "do the challenge"] },
+            { focus: "response", correct: "elicit a response", distractors: ["make a response", "create a response", "have a response"] },
+            { focus: "mistake", correct: "commit a serious mistake", distractors: ["make a serious mistake", "do a mistake", "cause a mistake"] },
+            { focus: "task", correct: "undertake a task", distractors: ["make a task", "start a task", "create a task"] },
+            { focus: "experience", correct: "acquire experience", distractors: ["get an experience", "gain experience", "collect an experience"] },
+            { focus: "knowledge", correct: "broaden your knowledge", distractors: ["widen your knowledge", "expand your knowledge", "increase your knowledge"] },
+            { focus: "trend", correct: "reverse the trend", distractors: ["change the trend", "stop the trend", "move the trend"] },
+            { focus: "attention", correct: "divert attention", distractors: ["turn attention", "shift attention", "change attention"] },
+            { focus: "pressure", correct: "alleviate pressure", distractors: ["reduce the pressure", "ease the pressure", "minimize the pressure"] },
+            { focus: "skills", correct: "hone your skills", distractors: ["improve your skills", "develop your skills", "increase your skills"] },
+            { focus: "relationship", correct: "foster a relationship", distractors: ["build a relationship", "make a relationship", "create a relationship"] },
+            { focus: "attention", correct: "draw attention to", distractors: ["call attention to", "bring attention for", "get attention to"] },
+            { focus: "memory", correct: "repress a memory", distractors: ["delete a memory", "remove a memory", "hide a memory"] },
+            { focus: "reputation", correct: "tarnish a reputation", distractors: ["destroy a reputation", "break a reputation", "ruin a reputation"] },
+            { focus: "difference", correct: "discern a difference", distractors: ["see a difference", "notice a difference", "catch a difference"] },
+            { focus: "plan", correct: "devise a plan", distractors: ["make a plan", "create a plan", "design a plan"] },
+            { focus: "analysis", correct: "carry out an in-depth analysis", distractors: ["make an analysis", "do an analysis", "perform an analysis"] },
+            { focus: "approach", correct: "adopt a pragmatic approach", distractors: ["take a pragmatic approach", "choose a pragmatic approach", "do a pragmatic approach"] }
+        ];
+
+        let questionHistory = []; // Tárolja az indexeket
+        let historyIndex = -1;
+        let isAnswered = false;
+
+        function updateNavigation() {
+            document.getElementById('prevButton').disabled = (historyIndex <= 0);
+        }
+
+        function loadNewQuestion() {
+            // Csak akkor megyünk előre, ha az aktuális kérdés nem a legújabb a history-ban
+            if (historyIndex < questionHistory.length - 1) {
+                historyIndex++;
+                displayQuestion(questionHistory[historyIndex]);
+                return;
+            }
+
+            // Normál esetben új kérdés sorsolása
+            const availableIndexes = collocations.map((_, index) => index);
+            let randomIndex;
+
+            // Biztosítjuk, hogy ne ismétlődjön közvetlenül az előző kérdés
+            do {
+                randomIndex = Math.floor(Math.random() * collocations.length);
+            } while (questionHistory.length > 0 && randomIndex === questionHistory[questionHistory.length - 1]);
+
+
+            // Hozzáadás a history-hoz
+            questionHistory.push(randomIndex);
+            historyIndex = questionHistory.length - 1;
+            
+            displayQuestion(randomIndex);
+        }
+
+        function loadPreviousQuestion() {
+            if (historyIndex > 0) {
+                historyIndex--;
+                displayQuestion(questionHistory[historyIndex]);
+            }
+        }
+
+        function displayQuestion(index) {
+            const currentQuestion = collocations[index];
+            
+            // Összeállítjuk a válaszlehetőségeket
+            let options = [currentQuestion.correct, ...currentQuestion.distractors];
+            
+            // Keverés csak akkor, ha először látjuk a kérdést
+            if (historyIndex === questionHistory.length - 1) {
+                 shuffleArray(options);
+                 // A kevert sorrendet tároljuk is a history-ban
+                 questionHistory[historyIndex] = { index: index, options: options };
+            } else {
+                 // Ha visszanavigálunk, a tárolt sorrendet használjuk
+                 options = questionHistory[historyIndex].options;
+            }
+            
+            // Kérdés kiírása
+            const focus = currentQuestion.focus;
+            document.getElementById('questionArea').innerHTML = `
+                <div class="question-box">
+                    Válaszd ki a C2-es kifejezést, amelyben a <span class="focus-word">${focus.toUpperCase()}</span> szó szerepel:
+                </div>
+            `;
+            
+            // Válasz gombok generálása
+            let optionsHTML = '';
+            options.forEach(option => {
+                optionsHTML += `<button class="option-button" data-answer="${option}" onclick="checkAnswer(this, ${index})">${option}</button>`;
+            });
+            document.getElementById('optionsArea').innerHTML = optionsHTML;
+            document.getElementById('feedback').innerHTML = 'Válaszd ki a C2-es kifejezést!';
+            isAnswered = false;
+            
+            updateNavigation();
+        }
+
+        function checkAnswer(button, questionIndex) {
+            if (isAnswered) return;
+            isAnswered = true;
+            
+            const selectedAnswer = button.getAttribute('data-answer');
+            const correct = collocations[questionIndex].correct;
+            const feedbackBox = document.getElementById('feedback');
+            
+            // Összes gomb letiltása
+            document.querySelectorAll('.option-button').forEach(btn => {
+                btn.classList.add('disabled');
+                // Helyes válasz kiemelése
+                if (btn.getAttribute('data-answer') === correct) {
+                    btn.classList.add('correct');
+                }
+            });
+
+            if (selectedAnswer === correct) {
+                feedbackBox.innerHTML = '🎉 **Helyes!** A C2-es kollokációt választottad.';
+                feedbackBox.style.backgroundColor = '#d4edda'; // Zöld háttér
+            } else {
+                button.classList.add('incorrect');
+                feedbackBox.innerHTML = `❌ **Helytelen!** A helyes C2-es kollokáció: **${correct}**`;
+                feedbackBox.style.backgroundColor = '#f8d7da'; // Piros háttér
+            }
+        }
+
+        // Indítás az oldal betöltésekor
+        // Létrehozunk egy dummy kérdést, hogy ne legyen üres a history.
+        questionHistory.push(0); 
+        historyIndex = 0;
+        displayQuestion(0);
+        updateNavigation();
+    </script>
+</body>
+</html>
